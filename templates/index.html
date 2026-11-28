@@ -45,6 +45,22 @@
   .seg button[aria-pressed=true] { background: var(--ink); color: var(--bg); }
   .filter label.check { display: flex; gap: 8px; align-items: center; font-size: 14px;
                         text-transform: none; letter-spacing: 0; color: var(--ink); cursor: pointer; }
+  .ms { position: relative; }
+  .ms summary { list-style: none; cursor: pointer; padding: 8px 30px 8px 10px; border: 1px solid var(--line);
+                border-radius: 8px; background: var(--surface); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ms summary::-webkit-details-marker { display: none; }
+  .ms summary::after { content: "▾"; position: absolute; right: 10px; top: 8px; color: var(--muted); }
+  .ms summary.on { border-color: var(--ink); }
+  .ms .panel { position: absolute; z-index: 5; left: 0; right: 0; margin-top: 4px; background: var(--surface);
+               border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.12); padding: 6px; }
+  .ms .panel input[type=search] { padding: 6px 8px; margin-bottom: 4px; font-size: 13px; }
+  .ms .opts { max-height: 260px; overflow-y: auto; }
+  .ms .opts label { display: flex; gap: 8px; align-items: flex-start; padding: 4px 6px; border-radius: 6px; font-size: 14px;
+                    text-transform: none; letter-spacing: 0; color: var(--ink); cursor: pointer; margin: 0; }
+  .ms .opts label:hover { background: var(--bg); }
+  .ms .opts input { margin-top: 3px; }
+  .ms .opts small { color: var(--muted); margin-left: auto; padding-left: 6px; }
+  .ms .clear { background: none; border: 0; color: var(--accent); cursor: pointer; font: inherit; font-size: 13px; padding: 4px 6px; }
   .reset { background: none; border: 0; color: var(--accent); cursor: pointer; padding: 0; font: inherit; font-size: 14px; }
   .fields { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
   .chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 5px 12px;
@@ -88,17 +104,17 @@
       <div class="seg" id="kind">
         <button data-v="" aria-pressed="true">All</button><button data-v="position" aria-pressed="false">Positions</button><button data-v="call" aria-pressed="false">Calls</button>
       </div></fieldset></div>
-    <div class="filter"><label for="stage">Career stage</label><select id="stage"></select></div>
-    <div class="filter"><label for="subfield">Subfield</label><select id="subfield"></select></div>
-    <div class="filter"><label for="region">Region</label><select id="region"></select></div>
-    <div class="filter"><label for="inst">Institution</label><select id="inst"></select></div>
+    <div class="filter"><label id="stage-l">Career stage</label><details class="ms" id="stage" aria-labelledby="stage-l"></details></div>
+    <div class="filter"><label id="subfield-l">Subfield</label><details class="ms" id="subfield" aria-labelledby="subfield-l"></details></div>
+    <div class="filter"><label id="region-l">Region</label><details class="ms" id="region" aria-labelledby="region-l"></details></div>
+    <div class="filter"><label id="inst-l">Institution</label><details class="ms" id="inst" aria-labelledby="inst-l"></details></div>
     <div class="filter"><label class="check"><input type="checkbox" id="soon"> Closing within 14 days</label></div>
     <div class="filter"><label class="check"><input type="checkbox" id="fresh"> New this week</label></div>
     <button class="reset" id="reset">Clear filters</button>
   </aside>
 
   <main>
-    <div class="fields" id="fields" role="group" aria-label="Field"></div>
+    <div class="fields" id="fields" role="group" aria-label="Field (select one or more)"></div>
     <div id="results" aria-live="polite"></div>
   </main>
 </div>
@@ -117,26 +133,55 @@ const TODAY = "{{ today }}";
 const FIELD_ORDER = ["Physical Sciences & Engineering", "Life & Health Sciences", "Social Sciences", "Humanities", "Multidisciplinary / other"];
 const FIELD_COLOR = {"Physical Sciences & Engineering":"--pe","Life & Health Sciences":"--ls","Social Sciences":"--ss","Humanities":"--hu","Multidisciplinary / other":"--other"};
 const STAGE_ORDER = ["PhD / predoc","Postdoc","Tenure-track & independent fellowships","Permanent faculty / researcher","Senior faculty / research professor","Technical & research support","Funding call (various stages)","Other"];
-const state = { field: "", kind: "", stage: "", subfield: "", region: "", inst: "", q: "", soon: false, fresh: false };
+const MULTI = { stage: ["stage", "All stages", STAGE_ORDER], subfield: ["subfield", "All subfields"],
+                region: ["region", "All regions"], inst: ["institution", "All institutions"] };  // filter id -> [offer key, label, order]
+const blank = () => ({ field: new Set(), kind: "", stage: new Set(), subfield: new Set(), region: new Set(), inst: new Set(), q: "", soon: false, fresh: false });
+const state = blank();
 
 const $ = id => document.getElementById(id);
 const days = iso => Math.round((new Date(iso) - new Date(TODAY)) / 864e5);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fmt = iso => new Date(iso + "T00:00").toLocaleDateString("es-ES", {day:"numeric", month:"short", year:"numeric"});
 
-function fillSelect(el, label, values, order) {
-  const vals = [...new Set(values.filter(Boolean))];
+// A dropdown checklist: <details> with a summary, an optional search box and one checkbox per value.
+function buildMulti(id) {
+  const [key, label, order] = MULTI[id], el = $(id);
+  const vals = [...new Set(OFFERS.map(o => o[key]).filter(Boolean))];
   vals.sort((a, b) => order ? (order.indexOf(a) - order.indexOf(b)) : a.localeCompare(b, "es"));
-  el.innerHTML = `<option value="">${label}</option>` + vals.map(v => `<option>${esc(v)}</option>`).join("");
+  el.innerHTML = `<summary>${label}</summary><div class="panel">
+    ${vals.length > 10 ? `<input type="search" placeholder="Filter list…" aria-label="Filter ${label.toLowerCase()}">` : ""}
+    <div class="opts">${vals.map(v => `<label><input type="checkbox" value="${esc(v)}"><span>${esc(v)}</span><small></small></label>`).join("")}</div>
+    <button type="button" class="clear">Clear</button></div>`;
+  el.addEventListener("change", e => {
+    if (e.target.type !== "checkbox") return;
+    e.target.checked ? state[id].add(e.target.value) : state[id].delete(e.target.value); render();
+  });
+  el.querySelector(".clear").addEventListener("click", () => { state[id].clear(); render(); });
+  const q = el.querySelector("input[type=search]");
+  if (q) q.addEventListener("input", () => {
+    const w = q.value.trim().toLowerCase();
+    el.querySelectorAll(".opts label").forEach(l => l.hidden = !!w && !l.textContent.toLowerCase().includes(w));
+  });
 }
 
-function matches(o, ignoreField) {
-  if (!ignoreField && state.field && o.field !== state.field) return false;
+// Sync checkboxes, summary text and per-option counts (respecting every other filter) with the state.
+function syncMulti(id) {
+  const [key, label] = MULTI[id], el = $(id), sel = state[id];
+  const base = OFFERS.filter(o => matches(o, id));
+  const n = {}; for (const o of base) n[o[key]] = (n[o[key]] || 0) + 1;
+  el.querySelectorAll(".opts input").forEach(c => { c.checked = sel.has(c.value); c.closest("label").querySelector("small").textContent = n[c.value] || 0; });
+  const s = el.querySelector("summary");
+  s.textContent = !sel.size ? label : sel.size === 1 ? [...sel][0] : `${sel.size} selected`;
+  s.title = [...sel].join(", ");
+  s.classList.toggle("on", sel.size > 0);
+}
+
+const pick = (set, v) => !set.size || set.has(v);
+
+function matches(o, ignore) {
+  if (ignore !== "field" && !pick(state.field, o.field)) return false;
   if (state.kind && o.kind !== state.kind) return false;
-  if (state.stage && o.stage !== state.stage) return false;
-  if (state.subfield && o.subfield !== state.subfield) return false;
-  if (state.region && o.region !== state.region) return false;
-  if (state.inst && o.institution !== state.inst) return false;
+  for (const id in MULTI) if (ignore !== id && !pick(state[id], o[MULTI[id][0]])) return false;
   if (state.soon && !(o.deadline && days(o.deadline) <= 14)) return false;
   if (state.fresh && days(o.first_seen) < -7) return false;
   if (state.q) {
@@ -166,11 +211,13 @@ function card(o) {
 function render() {
   const visible = OFFERS.filter(o => matches(o));
   // field chips with counts that respect the other filters
-  const base = OFFERS.filter(o => matches(o, true));
+  const base = OFFERS.filter(o => matches(o, "field"));
   const counts = Object.fromEntries(FIELD_ORDER.map(f => [f, base.filter(o => o.field === f).length]));
-  $("fields").innerHTML = `<button class="chip" data-f="" aria-pressed="${!state.field}">All fields <small>${base.length}</small></button>` +
-    FIELD_ORDER.filter(f => counts[f]).map(f => `<button class="chip" data-f="${esc(f)}" aria-pressed="${state.field === f}">
+  $("fields").innerHTML = `<button class="chip" data-f="" aria-pressed="${!state.field.size}">All fields <small>${base.length}</small></button>` +
+    FIELD_ORDER.filter(f => counts[f] || state.field.has(f)).map(f => `<button class="chip" data-f="${esc(f)}" aria-pressed="${state.field.has(f)}">
       <span class="dot" style="background:var(${FIELD_COLOR[f]})"></span>${esc(f)} <small>${counts[f]}</small></button>`).join("");
+
+  for (const id in MULTI) syncMulti(id);
 
   if (!visible.length) { $("results").innerHTML = `<p class="empty">No offers match these filters.</p>`; return; }
   const sortKey = o => (o.deadline || "9999") + o.title;
@@ -196,23 +243,27 @@ function init() {
   $("stats").innerHTML = [[posts, "open posts"], [OFFERS.filter(o => o.kind === "call").length, "funding calls"],
     [new Set(OFFERS.map(o => o.institution)).size, "institutions"], [soon, "closing within 14 days"]]
     .map(([n, l]) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`).join("");
-  fillSelect($("stage"), "All stages", OFFERS.map(o => o.stage), STAGE_ORDER);
-  fillSelect($("subfield"), "All subfields", OFFERS.map(o => o.subfield));
-  fillSelect($("region"), "All regions", OFFERS.map(o => o.region));
-  fillSelect($("inst"), "All institutions", OFFERS.map(o => o.institution));
+  for (const id in MULTI) buildMulti(id);
+  // close an open checklist when clicking elsewhere or pressing Escape
+  document.addEventListener("click", e => document.querySelectorAll("details.ms[open]").forEach(d => { if (!d.contains(e.target)) d.open = false; }));
+  document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll("details.ms[open]").forEach(d => { d.open = false; d.querySelector("summary").focus(); }); });
 
-  $("fields").addEventListener("click", e => { const b = e.target.closest(".chip"); if (b) { state.field = b.dataset.f; render(); } });
+  $("fields").addEventListener("click", e => {
+    const b = e.target.closest(".chip"); if (!b) return;
+    const f = b.dataset.f;
+    if (!f) state.field.clear(); else state.field.has(f) ? state.field.delete(f) : state.field.add(f);
+    render();
+  });
   $("kind").addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b) return;
     state.kind = b.dataset.v; [...$("kind").children].forEach(x => x.setAttribute("aria-pressed", x === b)); render();
   });
-  for (const id of ["stage", "subfield", "region", "inst"]) $(id).addEventListener("change", e => { state[id] = e.target.value; render(); });
   $("q").addEventListener("input", e => { state.q = e.target.value.trim(); render(); });
   $("soon").addEventListener("change", e => { state.soon = e.target.checked; render(); });
   $("fresh").addEventListener("change", e => { state.fresh = e.target.checked; render(); });
   $("reset").addEventListener("click", () => {
-    Object.assign(state, { field: "", kind: "", stage: "", subfield: "", region: "", inst: "", q: "", soon: false, fresh: false });
-    for (const id of ["stage", "subfield", "region", "inst", "q"]) $(id).value = "";
+    Object.assign(state, blank());
+    $("q").value = "";
     $("soon").checked = $("fresh").checked = false;
     [...$("kind").children].forEach((x, i) => x.setAttribute("aria-pressed", i === 0));
     render();

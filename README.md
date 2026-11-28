@@ -44,6 +44,7 @@ GitHub Pages on a free account needs a public repository.
 | `csic` | CSIC Sede electrónica, "Convocatorias de personal" | Research calls still accepting applications (predoc, postdoc, research staff, technicians); deadline worked out from "N días hábiles a partir del…". Internal civil-service postings are skipped. The "Bolsa de trabajo" app needs a login, so it isn't used. |
 | `cnic`, `icfo`, `crg`, `cnio`, `irb` | Research centres' job boards | Deadlines read from each job page |
 | `uni:*` | University pages (UCM, UGR, UC3M) | Contracted faculty: Ayudante Doctor, Permanente Laboral, Asociado. Add more in `sources/universities.py` → `PAGES` |
+| `uoc` | UOC job board (selection.uoc.edu, "Personal propi") | Teaching/research staff, researchers and associate staff from the site's JSON feed; management staff and internships skipped. Deadline = end of the registration period. Titles are in Catalan. |
 
 Not covered, and why:
 - **BSC:** its site is behind an anti-bot challenge, which Atalaya doesn't try to get past.

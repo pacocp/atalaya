@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 from ..models import Offer
-from . import boe, calls, centres, csic, universities
+from . import boe, calls, centres, csic, universities, uoc
 
 
 @dataclass
@@ -39,4 +39,6 @@ SOURCES: list[Source] = [
     Source("cnio", "CNIO job board", lambda _t, _d: centres.cnio()),
     Source("irb", "IRB Barcelona job board", lambda _t, _d: centres.irb()),
     *[_uni(p) for p in universities.PAGES],
+    Source("uoc", "UOC – Universitat Oberta de Catalunya, ofertes de personal propi (PDI i recerca)",
+           lambda _t, _d: uoc.scrape(), may_be_empty=True),
 ]

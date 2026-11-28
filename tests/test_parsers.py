@@ -1,5 +1,6 @@
 """Offline tests: parsing rules on small, real-shaped snippets. No network."""
 import datetime as dt
+import json
 import unittest
 from unittest import mock
 
@@ -118,6 +119,31 @@ class CsicTests(unittest.TestCase):
         # 10 días hábiles from 22 Oct 2026 in Madrid: 23,26,27,28,29,30 Oct, 2,3,4,5 Nov (1 Nov is a Sunday)
         self.assertEqual(csic._deadline("10 días hábiles a partir del siguiente al 22-10-2026"), "2026-11-05")
         self.assertEqual(csic._deadline("Hasta el 15/12/2026"), "2026-12-15")
+
+
+class UocTests(unittest.TestCase):
+    ITEMS = [{"Title": "Professor/a de l’àmbit de Personalitat, Avaluació i Tractaments Psicològics (PATRA), en els Estudis de Psicologia",
+              "Location": "", "Date": "Període d'Inscripció: 16/11/2026 - 30/11/2026",
+              "MoreInfoUrl": "/web/offersjob/offerdetails.aspx?offerID=7A6B"},
+             {"Title": "Contracte predoctoral FPI. Projecte “ARISE” del grup de recerca AIWELL (4 anys)",
+              "Location": "<span class='bi bi-geo-alt-fill'></span>&nbsp;Barcelona",
+              "Date": "Període d'Inscripció: 17/11/2026 - 18/01/2027", "MoreInfoUrl": "/web/offersjob/offerdetails.aspx?offerID=7589"},
+             {"Title": "", "MoreInfoUrl": "/x"}]
+
+    def test_feed_to_offers(self):
+        from academic_offers.sources import uoc
+        pages = {1: json.dumps(self.ITEMS), 2: "[]"}
+        with mock.patch.object(uoc, "fetch", side_effect=lambda url: pages[int(url.split("p=")[1].split("&")[0])]
+                               if "v=60399" in url else "[]"):
+            offers = [classify(o) for o in uoc.scrape()]
+        self.assertEqual(len(offers), 2)
+        prof, predoc = offers
+        self.assertEqual(prof.url, "https://selection.uoc.edu/web/offersjob/offerdetails.aspx?offerID=7A6B")
+        self.assertEqual((prof.published, prof.deadline), ("2026-11-16", "2026-11-30"))
+        self.assertEqual(prof.area_raw, "Personalitat, Avaluació i Tractaments Psicològics")
+        self.assertEqual(prof.subfield, "Psychology")
+        self.assertEqual((predoc.deadline, predoc.stage), ("2027-01-18", "PhD / predoc"))
+        self.assertTrue(predoc.notes.startswith("Barcelona"))
 
 
 class ClassifyTests(unittest.TestCase):
