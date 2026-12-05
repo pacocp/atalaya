@@ -208,6 +208,9 @@ class ClassifyTests(unittest.TestCase):
 
     def test_overlapping_keywords(self):
         self.check("Educación Física y Deportiva", "Social Sciences", "Education")
+        self.check("Bioinformatics", "Life & Health Sciences", "Biology & Biomedicine")
+        self.check("Biología Computacional", "Life & Health Sciences", "Biology & Biomedicine")
+        self.check("Ciencias de la Computación e Inteligencia Artificial", "Physical Sciences & Engineering", "Computer Science & AI")
         self.check("Química Física", "Physical Sciences & Engineering", "Chemistry")
         self.check("Física Atómica, Molecular y Nuclear", "Physical Sciences & Engineering", "Physics & Photonics")
         self.check("Fundamentos del Análisis Económico", "Social Sciences", "Economics & Business")

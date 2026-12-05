@@ -18,6 +18,7 @@ PE, LS, SS, HU = "Physical Sciences & Engineering", "Life & Health Sciences", "S
 FIELD_RULES: list[tuple[str, str, str]] = [
     # (regex, field, subfield)
     (r"did[áa]ctica|educaci[óo]n f[íi]sica|deport", SS, "Education"),
+    (r"bioinform|computational biology|biolog[íi]a computacional", LS, "Biology & Biomedicine"),
     (r"computaci|inteligencia artificial|inform[áàa]tic|lenguajes y sistemas|computer|software|data scien|telem[áa]tic|arquitectura y tecnolog[íi]a de computadores", PE, "Computer Science & AI"),
     (r"veterinari|producci[óo]n animal|sanidad animal|medicina y cirug[íi]a animal|anatom[íi]a.*comparadas|agr[íi]col|agronom|edafolog|forestal|tecnolog[íi]a de alimentos|nutrici[óo]n y bromatolog", LS, "Agriculture, Food & Veterinary"),
     (r"fisioterapia|anatom[íi]a|embriolog|otorrino|traumatolog|ortoped|dermatolog|urolog|enfermer|medicina|cirug[íi]a|cardiolog|cardiovascular|cardi|pediatr|psiquiatr|radiolog|farmacolog|farmacia|odontolog|estomatolog|obstetricia|oftalmolog|salud|cl[íi]nic|m[ée]dic|hematol|patolog|inmunolog|nursing", LS, "Health & Medicine"),
