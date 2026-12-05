@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 from ..models import Offer
-from . import boe, calls, centres, csic, universities, uoc
+from . import bioinfo, boe, calls, centres, csic, universities, uoc
 
 
 @dataclass
@@ -41,4 +41,8 @@ SOURCES: list[Source] = [
     *[_uni(p) for p in universities.PAGES],
     Source("uoc", "UOC – Universitat Oberta de Catalunya, ofertes de personal propi (PDI i recerca)",
            lambda _t, _d: uoc.scrape(), may_be_empty=True),
+    Source("inb", "INB/ELIXIR-ES – Spanish National Bioinformatics Institute job board",
+           lambda today, _d: bioinfo.inb(today), may_be_empty=True),
+    Source("sebibc", "SEBiBC – Sociedad Española de Bioinformática y Biología Computacional, ofertas de trabajo",
+           lambda today, _d: bioinfo.sebibc(today), may_be_empty=True),
 ]

@@ -45,6 +45,8 @@ GitHub Pages on a free account needs a public repository.
 | `cnic`, `icfo`, `crg`, `cnio`, `irb` | Research centres' job boards | Deadlines read from each job page |
 | `uni:*` | University pages (UCM, UGR, UC3M) | Contracted faculty: Ayudante Doctor, Permanente Laboral, Asociado. Add more in `sources/universities.py` → `PAGES` |
 | `uoc` | UOC job board (selection.uoc.edu, "Personal propi") | Teaching/research staff, researchers and associate staff from the site's JSON feed; management staff and internships skipped. Deadline = end of the registration period. Titles are in Catalan. |
+| `inb` | INB/ELIXIR-ES job board (inb-elixir.es/jobs) | Bioinformatics jobs across Spanish centres, with the deadline from the list table; closed offers skipped. |
+| `sebibc` | SEBiBC job board (sebibc.es/ofertas), via WordPress's public REST API | Bioinformatics and computational biology jobs; TFG/TFM, internships and volunteering skipped. Company and location read from each job page. Posts have no deadline field, so it's taken from the text when stated, otherwise estimated as 45 days after posting (the board keeps closed offers up). |
 
 Not covered, and why:
 - **BSC:** its site is behind an anti-bot challenge, which Atalaya doesn't try to get past.

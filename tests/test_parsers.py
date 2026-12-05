@@ -146,6 +146,61 @@ class UocTests(unittest.TestCase):
         self.assertTrue(predoc.notes.startswith("Barcelona"))
 
 
+class BioinfoTests(unittest.TestCase):
+    INB_ROW = """<tr><td class="views-field views-field-title"><p><a href="/jobs/{slug}">{title}</a></p></td>
+      <td class="views-field views-field-field-job-institution">{inst}   </td>
+      <td class="views-field views-field-field-job-tags">{tags}</td>
+      <td class="views-field views-field-field-job-date-limit is-active">{dl}   </td></tr>"""
+
+    def test_inb_rows(self):
+        from academic_offers.sources import bioinfo
+        rows = [dict(slug="predoc", title="Predoctoral research position at the Cardiac Epigenetics Group",
+                     inst="Institute of Biomedicine and Biotechnology of Cantabria (IBBTEC)", tags=" ", dl="31-12-2026"),
+                dict(slug="rdm", title="Research Data Manager", inst="Barcelona Supercomputing Center (BSC)",
+                     tags="INB\n,\nELIXIR", dl="31-10-2026")]
+        page = "<table><tbody>" + "".join(self.INB_ROW.format(**r) for r in rows) + "</tbody></table>"
+        offers, any_open = bioinfo.inb_parse(page, dt.date(2026, 12, 5))
+        self.assertTrue(any_open)
+        self.assertEqual(len(offers), 1)  # the BSC one has closed
+        o = classify(offers[0])
+        self.assertEqual(o.url, "https://inb-elixir.es/jobs/predoc")
+        self.assertEqual((o.deadline, o.region, o.stage), ("2026-12-31", "Cantabria", "PhD / predoc"))
+        _, any_open = bioinfo.inb_parse(page.replace("31-12-2026", "01-12-2026"), dt.date(2026, 12, 5))
+        self.assertFalse(any_open)
+
+    def test_sebibc(self):
+        from academic_offers.sources import bioinfo
+        items = [{"title": {"rendered": "Postdoc position &#8211; Cancer genomics"}, "status": "publish",
+                  "date": "2026-11-30T12:40:35", "link": "https://www.sebibc.es/job/postdoc/",
+                  "class_list": ["post-1", "jb-job", "jb-job-type-postdoc", "jb-job-category-presencial"]},
+                 {"title": {"rendered": "Old offer"}, "status": "publish", "date": "2026-09-01T10:00:00",
+                  "link": "https://www.sebibc.es/job/old/", "class_list": ["jb-job-type-temporal"]},
+                 {"title": {"rendered": "TFM en genómica"}, "status": "publish", "date": "2026-11-30T10:00:00",
+                  "link": "https://www.sebibc.es/job/tfm/", "class_list": ["jb-job-type-tfm"]}]
+        detail = """<div class="jb-job-location">Barcelona, Spain</div><div class="jb-job-cat">Híbrida</div>
+          <div class="jb-job-company-name">Barcelona Supercomputing Center (BSC)</div>
+          <div class="jb-job-content">We are hiring. Deadline: 15 January 2027.</div>"""
+        pages = {bioinfo.SEBIBC_API.format(page=1): json.dumps(items)}
+        with mock.patch.object(bioinfo, "fetch", side_effect=lambda url: pages.get(url, detail.replace(
+                "Deadline: 15 January 2027.", "") if "old" in url else detail)):
+            offers = [classify(o) for o in bioinfo.sebibc(dt.date(2026, 12, 5))]
+        self.assertEqual(len(offers), 1)  # old one past its estimated deadline, TFM skipped
+        o = offers[0]
+        self.assertEqual(o.title, "Postdoc position – Cancer genomics")
+        self.assertEqual((o.institution, o.region, o.stage), ("Barcelona Supercomputing Center (BSC)", "Cataluña", "Postdoc"))
+        self.assertEqual((o.published, o.deadline, o.deadline_estimated), ("2026-11-30", "2027-01-15", False))
+
+    def test_sebibc_estimated_deadline(self):
+        from academic_offers.sources import bioinfo
+        items = [{"title": {"rendered": "Bioinformatician"}, "date": "2026-11-16T10:00:00",
+                  "link": "https://www.sebibc.es/job/b/", "class_list": ["jb-job-type-doctorando"]}]
+        with mock.patch.object(bioinfo, "fetch", side_effect=lambda url: json.dumps(items) if "wp-json" in url
+                               else '<div class="jb-job-location">Salamanca</div>'):
+            o = classify(bioinfo.sebibc(dt.date(2026, 12, 5))[0])
+        self.assertEqual((o.deadline, o.deadline_estimated, o.region, o.stage),
+                         ("2026-12-31", True, "Castilla y León", "PhD / predoc"))
+
+
 class ClassifyTests(unittest.TestCase):
     def check(self, area, field, sub):
         o = classify(Offer(source="t", kind="position", title=f"Plaza – {area}", url="u", area_raw=area))

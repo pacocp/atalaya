@@ -44,7 +44,7 @@ STAGE_RULES: list[tuple[str, str]] = [
     (r"titular de universidad|permanente laboral|cient[íi]fico/a titular|investigador/a cient|permanent position|group leader|tenure", "Permanent faculty / researcher"),
     (r"ayudante doctor|ram[óo]n y cajal|tenure.track|erc (starting|consolidator)|consolidator grant|research fellows|icrea", "Tenure-track & independent fellowships"),
     (r"postdoc|post-doc|posdoc|juan de la cierva|postdoctoral", "Postdoc"),
-    (r"predoc|phd|doctoral|fpu|fpi|doctorado|student research", "PhD / predoc"),
+    (r"predoc|phd|doctoral|fpu|fpi|doctorado|doctorand|student research", "PhD / predoc"),
     (r"t[ée]cnic|technician|manager|gesti[óo]n|ingeniero de|operations|ajudant de recerca|research assistant", "Technical & research support"),
 ]
 _STAGES = [(re.compile(p, re.I), s) for p, s in STAGE_RULES]
