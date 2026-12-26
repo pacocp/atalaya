@@ -82,10 +82,11 @@ def _request(url: str, method: str, headers: dict | None, attempts: int = 4) -> 
         _wait(host, delay)
         try:
             resp = _client.request(method, url, headers=headers)
-        except (httpx.ConnectError, httpx.ReadTimeout) as e:
+        except (httpx.ConnectError, httpx.ReadTimeout, httpx.RemoteProtocolError) as e:
             # Some load-balanced public-sector sites (e.g. sede.csic.gob.es) have one backend that
             # serves an incomplete certificate chain or stalls. Certificates are still verified;
-            # we just try again and usually land on a healthy backend.
+            # we just try again and usually land on a healthy backend. Others (e.g. unavarra.es)
+            # drop idle keep-alive connections, so a reused one fails; the retry opens a new one.
             if attempt == attempts:
                 raise
             log.info("retrying %s after %s", url, type(e).__name__)

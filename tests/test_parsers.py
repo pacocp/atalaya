@@ -223,5 +223,49 @@ class ClassifyTests(unittest.TestCase):
         self.assertEqual(o.stage, "Postdoc")
 
 
+class UpnaTests(unittest.TestCase):
+    LI = """<li><span class="fecha">{fecha}</span>
+        <a href="http://www.unavarra.es/sede/tablon-electronico/empleo-publico/convocatorias-pdi?contentId={cid}">{title}</a>
+        <p>Plazo de presentaci&oacute;n de solicitudes: {plazo}</p></li>"""
+
+    def _page(self, *rows):
+        return "<ul>" + "".join(self.LI.format(fecha=f, cid=i, title=t, plazo=p) for i, (f, t, p) in enumerate(rows)) + "</ul>"
+
+    def test_deadlines_with_and_without_year(self):
+        from academic_offers.sources.upna import deadline_from
+        self.assertEqual(deadline_from("del 10 al 23 de diciembre (ambos incluidos)", "2026-12-09"), "2026-12-23")
+        self.assertEqual(deadline_from("del 28 de diciembre al 8 de enero", "2026-12-27"), "2027-01-08")
+        self.assertEqual(deadline_from("desde el día 23 de noviembre de 2026 hasta el día 8 de enero de 2027", "2026-11-23"), "2027-01-08")
+        self.assertEqual(deadline_from("del 10 al 23 de septiembre de 2026 (ambos inclusive)", "2026-09-09"), "2026-09-23")
+        self.assertEqual(deadline_from("del 21/12/2026 al 05/01/2027", "2026-12-18"), "2027-01-05")
+
+    def test_list_to_offers(self):
+        from academic_offers.sources import upna
+        page = self._page(
+            ("Lunes 23 de noviembre de 2026", "Concurso de acceso de 4 plazas de Profesor Titular de Universidad",
+             "desde el día 23 de noviembre de 2026 hasta el día 8 de enero de 2027"),
+            ("Martes 20 de octubre de 2026", "Concurso de acceso de 2 plazas de Profesor/a Permanente Laboral",
+             "del 21 de octubre al 02 de diciembre de 2026 (incluidos)"),
+            ("Martes 12 de mayo de 2026", "Convocatoria de concurso de méritos para la promoción interna a 19 plazas de CU",
+             "desde el día 13 de mayo al 23 de junio de 2027"))
+        offers = [classify(o) for o in upna.parse(page, "Profesorado", dt.date(2026, 12, 26))]
+        self.assertEqual(len(offers), 1)  # closed call and internal promotion skipped
+        o = offers[0]
+        self.assertEqual((o.published, o.deadline, o.region), ("2026-11-23", "2027-01-08", "Navarra"))
+        self.assertEqual(o.stage, "Permanent faculty / researcher")
+        self.assertTrue(o.url.startswith("https://www.unavarra.es/"))
+
+    def test_research_tab_stages(self):
+        from academic_offers.sources import upna
+        page = self._page(
+            ("Viernes 18 de diciembre de 2026", "Convocatoria proceso selectivo para la contratación de Ayudante de Proyecto. Resol.2950/2026",
+             "del 21/12/2026 al 05/01/2027"),
+            ("Viernes 18 de diciembre de 2026", "Contratación de Colaborador/a doctor/a de proyecto Tipo I. Resol. 2449/2026",
+             "del 21/12/2026 al 05/01/2027"))
+        support, postdoc = [classify(o) for o in upna.parse(page, "Personal investigador de proyecto", dt.date(2026, 12, 26))]
+        self.assertEqual(support.stage, "Technical & research support")
+        self.assertEqual(postdoc.stage, "Postdoc")
+
+
 if __name__ == "__main__":
     unittest.main()
